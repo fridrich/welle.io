@@ -58,7 +58,7 @@
 enum class CDeviceID {
     UNKNOWN, NULLDEVICE, AIRSPY, RAWFILE, RTL_SDR, RTL_TCP, SOAPYSDR, ANDROID_RTL_SDR,
     LIMESDR, // unused (LimeSDR works through SoapySDR), kept for the numbering
-    V4L2};
+    V4L2, DABBOARD};
 
 // Sample format of an I/Q recording, named like the formats of the RAW file
 // input (file extension ".<name>.iq")
