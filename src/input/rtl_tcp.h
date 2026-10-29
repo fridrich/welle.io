@@ -35,6 +35,7 @@
 
 #include <array>
 #include <atomic>
+#include "iq_write_stats.h"
 #include <string>
 #include <thread>
 #include <vector>
@@ -92,6 +93,9 @@ private:
     void handleDisconnect(void);
     void joinThreads(void);
 
+    // Lifetime totals: observe loss without changing the existing buffering policy.
+    IQWriteStats networkWrites, decoderWrites;
+    std::atomic<uint64_t> shortReads{0}, bufferResets{0};
     std::mutex mutex;
     // RingBuffer is SPSC, but reset() changes both indices. Serialize it
     // with all sample-buffer access and with the complete network-to-output
