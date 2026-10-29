@@ -24,8 +24,10 @@
  *
  */
 
-#include <cmath>
 #include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
 #include <vector>
 #include <sstream>
 #include <iostream>
@@ -494,6 +496,16 @@ void CSoapySdr::process(SoapySDR::Stream *stream)
         m_agc.reset();
         m_agcFault = false;
     }
+    using clock = std::chrono::steady_clock;
+    auto mark = clock::now(), lastReadEnd = mark;
+    uint64_t received = 0, dropped = 0, overflow = 0, underflow = 0, timeout = 0;
+    double maxReadMs = 0, maxWorkMs = 0;
+    const char* fixed = std::getenv("WELLE_DIAG_FIXED_GAIN");
+    if (fixed) {
+        m_sw_agc = false;
+        m_device->setGain(SOAPY_SDR_RX, 0, std::stod(fixed));
+        std::clog << "IQ_DIAG fixed_gain=" << m_device->getGain(SOAPY_SDR_RX, 0) << std::endl;
+    }
     while (m_running) {
         uint64_t gainGeneration;
         {
@@ -513,8 +525,27 @@ void CSoapySdr::process(SoapySDR::Stream *stream)
         int flags = 0;
         long long timeNs = 0;
         assert(m_device != nullptr);
+        auto beginRead = clock::now();
+        maxWorkMs = std::max(maxWorkMs, std::chrono::duration<double, std::milli>(beginRead-lastReadEnd).count());
         int ret = m_device->readStream(
                 stream, buffs, samps_to_read, flags, timeNs);
+        lastReadEnd = clock::now();
+        maxReadMs = std::max(maxReadMs, std::chrono::duration<double, std::milli>(lastReadEnd-beginRead).count());
+        if (ret > 0) received += ret;
+        if (ret == SOAPY_SDR_TIMEOUT) ++timeout;
+        if (ret == SOAPY_SDR_OVERFLOW) ++overflow;
+        if (ret == SOAPY_SDR_UNDERFLOW) ++underflow;
+        double elapsed = std::chrono::duration<double>(lastReadEnd-mark).count();
+        if (elapsed >= 5) {
+            std::clog << "IQ_DIAG epoch=" << std::time(nullptr) << " seconds=" << elapsed
+                      << " samples=" << received << " dropped=" << dropped
+                      << " overflow=" << overflow << " underflow=" << underflow
+                      << " timeout=" << timeout << " max_read_ms=" << maxReadMs
+                      << " max_work_ms=" << maxWorkMs
+                      << " queued=" << m_sampleBuffer.GetRingBufferReadAvailable()
+                      << " mtu=" << mtu << std::endl;
+            mark=lastReadEnd; received=dropped=overflow=underflow=timeout=0; maxReadMs=maxWorkMs=0;
+        }
 
         if (ret == SOAPY_SDR_TIMEOUT) {
             continue;
@@ -579,7 +610,8 @@ void CSoapySdr::process(SoapySDR::Stream *stream)
                 }
             }
 
-            m_sampleBuffer.putDataIntoBuffer(buf.data(), ret);
+            const auto written = m_sampleBuffer.putDataIntoBuffer(buf.data(), ret);
+            if (written < ret) dropped += ret-written;
             m_spectrumSampleBuffer.putDataIntoBuffer(buf.data(), ret);
             putIntoRecordBuffer(buf.data(), ret);
         }
