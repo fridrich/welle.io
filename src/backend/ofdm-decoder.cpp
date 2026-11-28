@@ -389,8 +389,10 @@ int16_t OfdmDecoder::get_snr(DSPCOMPLEX *v, uint8_t method)
  */
 
 // Weight of the newest PRS in the average of the channel estimate. The
-// first frames are averaged with equal weights.
-static const float channelAlpha = 0.15f;
+// first frames are averaged with equal weights. The coherent demodulator is
+// for a stationary antenna, so the average can be long: this is about 20
+// frames (2 s), 5 dB less noise in the estimate than with 0.15.
+static const float channelAlpha = 0.05f;
 // Weight of the newest PRS in the average of the noise power
 static const float noiseAlpha = 0.2f;
 // The noise power of a carrier is averaged over this many neighbours on

@@ -44,8 +44,10 @@ the audio need up to 2 dB less SNR, with echoes up to 2.7 dB (see
    search for the fraction of a sample). The phase differences of
    neighbouring carriers are not usable for this: they are biased by echoes
    whose strength changes a little from frame to frame.
-3. Exponential average over the frames (weight 0.15, the first frames with
-   equal weights).
+3. Exponential average over the frames (weight 0.05, about 20 frames or
+   2 s, the first frames with equal weights). The coherent demodulator is
+   meant for a stationary antenna, so a long average is acceptable and
+   lowers the noise of the estimate by 5 dB compared with 0.15.
 4. Noise of every carrier: average of `|Hraw − Havg|²`, smoothed over ±8
    carriers. The soft bits of a carrier are weighted with 2 / noise power,
    so carriers in a notch of the channel or with interference count less.
